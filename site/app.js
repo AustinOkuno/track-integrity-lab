@@ -63,6 +63,7 @@ const CITIES = [
 
 // --------------------------------------------------------------------- helpers
 const $ = (id) => document.getElementById(id);
+const LIST_PAGE = 25;
 const nice = (s) => String(s).replaceAll("_", " ");
 const pct = (x) => (x == null ? "–" : `${(100 * x).toFixed(1)}%`);
 
@@ -117,6 +118,8 @@ const S = {
   cosLat: 1,
   tracks: new Map(),
   dirty: true,
+  listKey: "",
+  listLimit: 25,
 };
 
 // --------------------------------------------------------------------- data prep
@@ -127,8 +130,11 @@ function prepare(data) {
     const runs = [];
     let cur = null;
     tr.points.forEach((p, i) => {
-      if (p[3] == null) { cur = null; return; }
-      if (!cur || cur.type !== p[3]) { cur = { type: p[3], pts: [], idx: [] }; runs.push(cur); }
+      // A cloned ID interleaves the clone's reports with the real ones: keep the
+      // clone's points in one run so it draws as its own path, not a zigzag.
+      if (p[3] == null) { if (cur?.type !== "duplicate_id") cur = null; return; }
+      const stale = cur && p[0] - cur.pts[cur.pts.length - 1][0] > 60;
+      if (!cur || cur.type !== p[3] || stale) { cur = { type: p[3], pts: [], idx: [] }; runs.push(cur); }
       cur.pts.push(p);
       cur.idx.push(i);
     });
@@ -255,7 +261,10 @@ function drawBase() {
     const y = py(lat);
     ctx.fillStyle = "rgba(200,210,225,0.6)";
     ctx.fillRect(x - 1.5, y - 1.5, 3, 3);
-    ctx.fillStyle = "rgba(200,210,225,0.55)";
+    ctx.strokeStyle = "rgba(11,22,34,0.85)";
+    ctx.lineWidth = 3;
+    ctx.strokeText(name, x + 5, y - 4);
+    ctx.fillStyle = "rgba(200,210,225,0.6)";
     ctx.fillText(name, x + 5, y - 4);
   }
   ctx.font = "italic 13px system-ui, sans-serif";
@@ -544,16 +553,18 @@ function frame(ts) {
 }
 
 // --------------------------------------------------------------------- panel
-function tile(value, label) {
-  return el("div", { class: "tile" }, el("div", { class: "v", text: value }), el("div", { class: "k", text: label }));
+function tile(value, label, hint) {
+  return el("div", { class: "tile", title: hint },
+    el("div", { class: "v", text: value }), el("div", { class: "k", text: label }),
+    el("div", { class: "h", text: hint }));
 }
 
 function renderMetrics() {
   const m = S.data.metrics;
   $("tiles").replaceChildren(
-    tile(pct(m.precision), "Precision (detections that were real faults)"),
-    tile(pct(m.recall), "Recall (faults caught)"),
-    tile(m.false_alarms_per_track_hour.toFixed(2), "False alarms per track-hour"),
+    tile(pct(m.precision), "Precision", "detections that were real faults"),
+    tile(pct(m.recall), "Recall", "injected faults caught"),
+    tile(m.false_alarms_per_track_hour.toFixed(2), "False alarms", "per track-hour"),
   );
   $("counts").textContent =
     `${m.n_events} detections (${m.true_events} true, ${m.false_events} false) · ` +
@@ -645,6 +656,8 @@ function renderList() {
   const ul = $("event-list");
   ul.replaceChildren();
   let n = 0;
+  const key = `${status}|${type}|${q}`;
+  if (key !== S.listKey) { S.listKey = key; S.listLimit = LIST_PAGE; }
   for (const it of S.items) {
     if (status !== "all" && it.kind !== status) continue;
     if (type && it.name !== type) continue;
@@ -653,6 +666,7 @@ function renderList() {
       if (!hay.includes(q)) continue;
     }
     n++;
+    if (n > S.listLimit && it.id !== S.selectedItem) continue;
     const label = { tp: "TRUE", fp: "FALSE", missed: "MISSED" }[it.kind];
     const btn = el("button", {
       type: "button",
@@ -666,7 +680,13 @@ function renderList() {
     el("span", { class: "msg", text: it.msg }));
     ul.append(el("li", {}, btn));
   }
-  $("list-count").textContent = `${n} of ${S.items.length} shown`;
+  const shown = ul.children.length;
+  $("list-count").textContent = n === S.items.length
+    ? `${n} items · showing ${shown}`
+    : `${n} of ${S.items.length} match · showing ${shown}`;
+  const more = $("more");
+  more.hidden = shown >= n;
+  more.textContent = `Show ${Math.min(LIST_PAGE, n - shown)} more`;
 }
 
 function select(it) {
@@ -680,6 +700,10 @@ function select(it) {
     const x = px(p[2]);
     const y = py(p[1]);
     if (x < 40 || x > W - 40 || y < 40 || y > H - 40) { S.view.cx = p[2]; S.view.cy = p[1]; }
+  }
+  // On narrow screens the list sits below the map: bring the map back into view.
+  if (matchMedia("(max-width: 860px)").matches) {
+    $("map").scrollIntoView({ behavior: "smooth", block: "start" });
   }
   renderList();
 }
@@ -823,16 +847,55 @@ async function loadBenchmark() {
     const v = doc.summary[k];
     return Array.isArray(v) ? `${v[0].toFixed(3)} [${v[1].toFixed(3)}, ${v[2].toFixed(3)}]` : "–";
   };
-  const cols = ["fault_type", "faults", "detected", "recall", "latency_p50_s"];
   const table = $("bench-table");
-  table.tHead.replaceChildren(el("tr", {}, ...cols.map((c) => el("th", { scope: "col", text: nice(c) }))));
-  table.tBodies[0].replaceChildren(...doc.per_fault.map((r) =>
-    el("tr", {}, ...cols.map((c) => el("td", { class: typeof r[c] === "number" ? "num" : "", text: fmtCell(r[c]) })))));
+  const heads = [["Fault", ""], ["Injected", "num"], ["Caught", "num"], ["Recall", "num"], ["p50", "num"]];
+  table.tHead.replaceChildren(el("tr", {}, ...heads.map(([h, c]) => el("th", { scope: "col", class: c, text: h }))));
+  table.tBodies[0].replaceChildren(...doc.per_fault.map((r) => el("tr", {},
+    el("td", {}, el("span", { class: "swatch", style: { background: faultColor(r.fault_type) } }), nice(r.fault_type)),
+    el("td", { class: "num", text: fmtCell(r.faults) }),
+    el("td", { class: "num", text: fmtCell(r.detected) }),
+    el("td", { class: "num", text: pct(r.recall) }),
+    el("td", { class: "num", text: r.latency_p50_s == null ? "–" : `${r.latency_p50_s.toFixed(1)} s` }))));
   $("bench-note").textContent =
     `${doc.seeds.length} simulated days. Recall ${ci("recall")}, precision per alarm ` +
     `${ci("precision_alarms")}, false alarms per track-hour ${ci("false_alarms_per_track_hour")} ` +
     "(95 % bootstrap CI). Generated by `tilab report`.";
   $("bench").hidden = false;
+  renderHero(doc);
+}
+
+/** Headline numbers from the multi-day benchmark (results.json), shown above the map. */
+function renderHero(doc) {
+  const mid = (k) => (Array.isArray(doc.summary[k]) ? doc.summary[k][0] : null);
+  const range = (k, f) => {
+    const v = doc.summary[k];
+    return Array.isArray(v) ? `95% CI ${f(v[1])}–${f(v[2])}` : "";
+  };
+  const faults = doc.per_fault.reduce((a, r) => a + (r.faults ?? 0), 0);
+  const kpi = (v, k, sub) => el("div", { class: "kpi" },
+    el("span", { class: "v", text: v }), el("span", { class: "k", text: k }), el("span", { class: "s", text: sub }));
+  const fa = mid("false_alarms_per_track_hour");
+  const thr = doc.throughput?.all?.obs_per_s;
+  $("kpis").replaceChildren(
+    kpi(pct(mid("recall")), "recall", range("recall", pct)),
+    kpi(pct(mid("precision_alarms")), "precision", range("precision_alarms", pct)),
+    kpi(fa == null ? "–" : fa.toFixed(2), "false alarms / track-hr", range("false_alarms_per_track_hour", (x) => x.toFixed(2))),
+    kpi(String(faults), "faults injected", `${doc.seeds.length} simulated days`),
+    ...(thr ? [kpi(`${Math.round(thr / 1000)}k`, "msgs / s", "all detectors, one core")] : []),
+  );
+  $("hero").hidden = false;
+  S.dirty = true;
+}
+
+function bindLegend() {
+  const btn = $("legend-toggle");
+  const lg = $("legend");
+  const set = (open) => {
+    btn.setAttribute("aria-expanded", String(open));
+    lg.hidden = !open;
+  };
+  set(!matchMedia("(max-width: 860px)").matches);
+  btn.addEventListener("click", () => set(lg.hidden));
 }
 
 // --------------------------------------------------------------------- boot
@@ -852,7 +915,9 @@ async function main() {
   scrub.setAttribute("aria-valuemax", String(S.duration));
   renderMetrics();
   renderLegend();
+  bindLegend();
   populateTypeFilter();
+  $("more").addEventListener("click", () => { S.listLimit += LIST_PAGE; renderList(); });
   renderList();
   bindMap();
   bindTimeline();
