@@ -29,7 +29,7 @@ DetailValue = float | int | str | bool | None
 @dataclass(frozen=True)
 class IntegrityEvent:
     rule: str
-    """Detector-specific rule name, e.g. ``position_jump`` or ``kalman_nis``."""
+    """Detector-specific rule name, e.g. ``position_jump`` or ``position_drift``."""
     severity: Severity
     track_key: str
     """Track key (``aircraft:abc123``), or ``source:<name>`` for source-level rules."""

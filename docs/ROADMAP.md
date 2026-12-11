@@ -24,7 +24,7 @@ round-2 fault goes on a track no other fault touched (see LESSONS).
 
 | Detector (`name`) | Idea | Targets |
 |---|---|---|
-| `drift` | Per-track constant-velocity Kalman filter in a local east/north plane, fed position **and** reported velocity. Normalised innovation squared (NIS, chi-square 2 dof) per step plus a one-sided CUSUM on NIS so many small consistent errors add up. Emits `score` = CUSUM value. | `gradual_drift` (and jumps, kinematic faults as a side effect) |
+| `drift` | Dead-reckoning residual monitor: each step's displacement vs what the reported speed + heading predict (exact for constant-rate turns), summed over a 120 s window. Position noise telescopes in the sum while a drift grows linearly; fire at 6 sigma of the modelled noise. Chosen over a full Kalman filter because the statistic is one line to explain and its noise is computable in closed form. | `gradual_drift` |
 | `replay` | Spatial-hash index of recent positions of all tracks (with their time). A new track whose consecutive points match another track's *past* points (same order, within metres, older by > 60 s) is a replay. | `replay_ghost` |
 | `timing` | Per-source robust latency baseline (median / MAD of `received_at - observed_at`); flags a track whose latency departs by > k MADs for N consecutive points, and any future timestamp. | `timestamp_skew` |
 | `identity` | Remembers callsign per ID; flags a callsign change on a live track and IDs that are not valid ICAO24 (6 hex, not 000000/FFFFFF) or MMSI (9 digits, valid MID 2xx-7xx). | `identity_swap` |
