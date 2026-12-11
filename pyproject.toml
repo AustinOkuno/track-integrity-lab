@@ -1,0 +1,59 @@
+[project]
+name = "track-integrity-lab"
+version = "0.1.0"
+description = "Detect spoofed and corrupted ADS-B / AIS tracks; measured with seeded fault injection"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+dependencies = [
+    "pydantic>=2.7",
+]
+
+[project.optional-dependencies]
+ml = [
+    "numpy>=2.4.6",
+    "scikit-learn>=1.9.1",
+    "joblib>=1.3",
+]
+dev = [
+    "pytest>=8",
+    "pytest-cov>=7.1.0",
+    "ruff>=0.5",
+    "mypy>=2.4.1",
+    "hypothesis>=6.100",
+]
+
+[project.scripts]
+tilab = "tilab.cli:main"
+
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["tilab*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM"]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+ignore_missing_imports = true
+plugins = ["pydantic.mypy"]
+
+[tool.coverage.run]
+source = ["tilab"]
+
+[tool.coverage.report]
+# Gate = measured total minus ~2 points; re-measure before moving it.
+fail_under = 85
+exclude_also = ["if TYPE_CHECKING:", "raise NotImplementedError"]
