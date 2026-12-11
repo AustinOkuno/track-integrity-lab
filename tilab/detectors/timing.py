@@ -10,7 +10,11 @@ being re-broadcast with a delay.
 * ``timestamp_skew``: ``min_run`` consecutive reports of one track whose latency
   is off the source baseline (rolling median) by more than
   ``max(k * MAD, floor_s)``. One message delivered late by the network is a
-  single outlier between normal ones, so it never builds a run.
+  single outlier between normal ones, so it never builds a run. The run's
+  latencies must also agree with each other within ``run_spread_s``: a skewed
+  clock shifts every report by the same amount, while network delay is random
+  (during a source outage only delayed messages get through, which otherwise
+  looked like a run: 52 s, 80 s, 81 s).
 
 Every report counts, in arrival order, including reports older than the newest
 one seen (a negative skew makes exactly those), except exact duplicates.
@@ -36,6 +40,7 @@ class TimingConfig(BaseModel):
     k_mad: float = Field(default=8.0, gt=0)
     floor_s: float = Field(default=10.0, ge=0)
     min_run: int = Field(default=3, ge=1)
+    run_spread_s: float = Field(default=5.0, ge=0)
     future_tol_s: float = Field(default=2.0, ge=0)
     cooldown_s: float = Field(default=300.0, ge=0)
     max_tracks: int = Field(default=100_000, ge=1)
@@ -53,6 +58,7 @@ class _Source:
 @dataclass(slots=True)
 class _Track:
     run: int = 0
+    run_latency: float = 0.0
     seen: deque[datetime] = field(default_factory=lambda: deque(maxlen=16))
     fired: dict[str, datetime] = field(default_factory=dict)
 
@@ -121,7 +127,10 @@ class TimingDetector:
             limit = max(cfg.k_mad * src.mad, cfg.floor_s)
             anomalous = dev > limit
         if anomalous:
-            st.run += 1
+            if st.run and abs(latency - st.run_latency) <= cfg.run_spread_s:
+                st.run += 1
+            else:
+                st.run, st.run_latency = 1, latency
             if st.run >= cfg.min_run and self._cooled(st, "timestamp_skew", obs.observed_at):
                 assert src.median is not None
                 events.append(

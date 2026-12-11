@@ -80,6 +80,7 @@ class FaultConfig(BaseModel):
     replay_ghosts: int = Field(default=2, ge=0)
     replay_delay_s: Range = (600.0, 1200.0)
     replay_duration_s: float = Field(default=180.0, gt=0)
+    replay_min_points: int = Field(default=10, ge=3)
     timestamp_skew_rate: float = Field(default=0.1, ge=0, le=1)
     timestamp_skew_s: Range = (20.0, 120.0)
     timestamp_skew_duration_s: Range = (120.0, 300.0)
@@ -201,15 +202,32 @@ def _round2(
                 for k in keys
                 if (original[k][0].speed_mps or 0.0) > 2.0
                 and original[k][0].observed_at + delay + span <= t_end
+                and untouched(k)
             ]
             if not movers:
                 break
-            src = original[rng.choice(movers)]
-            t0 = src[0].observed_at + timedelta(
-                seconds=rng.uniform(
-                    0, max(0.0, (t_end - delay - span - src[0].observed_at).total_seconds())
+            # Copy a stretch where the source is moving and present throughout: a
+            # "replay" of a parked aircraft or of a track that ends after two
+            # points is not observable (LESSONS), and labelling it would
+            # understate recall.
+            ghost: list[Observation] = []
+            for _attempt in range(20):
+                src = original[rng.choice(movers)]
+                t0 = src[0].observed_at + timedelta(
+                    seconds=rng.uniform(
+                        0, max(0.0, (t_end - delay - span - src[0].observed_at).total_seconds())
+                    )
                 )
-            )
+                window = [o for o in src if t0 <= o.observed_at <= t0 + span]
+                if len(window) >= cfg.replay_min_points and all(
+                    (o.speed_mps or 0.0) > 2.0 for o in window
+                ):
+                    break
+            else:
+                continue
+            # The source must stay as recorded: a later skew or drift on it would
+            # make the ghost a copy of something the receiver never heard.
+            touched.add(src[0].track_key)
             aircraft = src[0].kind is EntityKind.AIRCRAFT
             eid = f"{0xE00000 + g:06x}" if aircraft else str(367_900_000 + g)
             ghost = [
@@ -220,10 +238,9 @@ def _round2(
                         "received_at": o.received_at + delay,
                     }
                 )
-                for o in src
-                if t0 <= o.observed_at <= t0 + span
+                for o in window
             ]
-            if len(ghost) >= 3:
+            if ghost:
                 pending.append(("replay_ghost", ghost[0].track_key, ghost))
                 injected.extend(ghost)
 

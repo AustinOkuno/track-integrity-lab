@@ -1,0 +1,346 @@
+{
+ "detectors": [
+  "rules",
+  "drift",
+  "replay",
+  "timing",
+  "identity",
+  "ml"
+ ],
+ "duration_s": 1800.0,
+ "matrix": {
+  "drift": {
+   "altitude_spike": 0.0,
+   "duplicate_id": 0.0,
+   "gradual_drift": 0.9444,
+   "identity_swap": 0.0,
+   "kinematic": 0.1944,
+   "position_jump": 0.0,
+   "replay_ghost": 0.0,
+   "source_dropout": 0.0,
+   "spoof_cluster": 0.0,
+   "timestamp_skew": 0.0
+  },
+  "identity": {
+   "altitude_spike": 0.0,
+   "duplicate_id": 0.0,
+   "gradual_drift": 0.0,
+   "identity_swap": 1.0,
+   "kinematic": 0.0,
+   "position_jump": 0.0,
+   "replay_ghost": 0.0,
+   "source_dropout": 0.0,
+   "spoof_cluster": 0.0,
+   "timestamp_skew": 0.0
+  },
+  "ml": {
+   "altitude_spike": 1.0,
+   "duplicate_id": 1.0,
+   "gradual_drift": 0.8333,
+   "identity_swap": 0.0,
+   "kinematic": 1.0,
+   "position_jump": 1.0,
+   "replay_ghost": 0.0,
+   "source_dropout": 0.0,
+   "spoof_cluster": 0.0,
+   "timestamp_skew": 1.0
+  },
+  "replay": {
+   "altitude_spike": 0.0,
+   "duplicate_id": 0.0,
+   "gradual_drift": 0.0,
+   "identity_swap": 0.0,
+   "kinematic": 0.0,
+   "position_jump": 0.0,
+   "replay_ghost": 1.0,
+   "source_dropout": 0.0,
+   "spoof_cluster": 0.0,
+   "timestamp_skew": 0.0
+  },
+  "rules": {
+   "altitude_spike": 1.0,
+   "duplicate_id": 1.0,
+   "gradual_drift": 0.8056,
+   "identity_swap": 0.0,
+   "kinematic": 0.9583,
+   "position_jump": 1.0,
+   "replay_ghost": 0.0,
+   "source_dropout": 1.0,
+   "spoof_cluster": 1.0,
+   "timestamp_skew": 0.7222
+  },
+  "timing": {
+   "altitude_spike": 0.0,
+   "duplicate_id": 0.0,
+   "gradual_drift": 0.0,
+   "identity_swap": 0.0,
+   "kinematic": 0.0,
+   "position_jump": 0.0,
+   "replay_ghost": 0.0,
+   "source_dropout": 0.0,
+   "spoof_cluster": 0.0,
+   "timestamp_skew": 1.0
+  }
+ },
+ "messy_false_alarms": {
+  "drift": {
+   "false_alarms": 1,
+   "outages": 20,
+   "outages_detected": 0,
+   "per_track_hour": 0.005
+  },
+  "identity": {
+   "false_alarms": 0,
+   "outages": 20,
+   "outages_detected": 0,
+   "per_track_hour": 0.0
+  },
+  "ml": {
+   "false_alarms": 94,
+   "outages": 20,
+   "outages_detected": 0,
+   "per_track_hour": 0.4722
+  },
+  "replay": {
+   "false_alarms": 0,
+   "outages": 20,
+   "outages_detected": 0,
+   "per_track_hour": 0.0
+  },
+  "rules": {
+   "false_alarms": 0,
+   "outages": 20,
+   "outages_detected": 20,
+   "per_track_hour": 0.0
+  },
+  "timing": {
+   "false_alarms": 0,
+   "outages": 20,
+   "outages_detected": 0,
+   "per_track_hour": 0.0
+  }
+ },
+ "per_detector": {
+  "drift": {
+   "alarms": 49,
+   "events": 49,
+   "false_alarms_per_track_hour": 0.005,
+   "precision_alarms": 0.9796,
+   "precision_events": 0.9796
+  },
+  "identity": {
+   "alarms": 12,
+   "events": 12,
+   "false_alarms_per_track_hour": 0.0,
+   "precision_alarms": 1.0,
+   "precision_events": 1.0
+  },
+  "ml": {
+   "alarms": 345,
+   "events": 2767,
+   "false_alarms_per_track_hour": 0.4224,
+   "precision_alarms": 0.7536,
+   "precision_events": 0.9649
+  },
+  "replay": {
+   "alarms": 18,
+   "events": 18,
+   "false_alarms_per_track_hour": 0.0,
+   "precision_alarms": 1.0,
+   "precision_events": 1.0
+  },
+  "rules": {
+   "alarms": 402,
+   "events": 407,
+   "false_alarms_per_track_hour": 0.005,
+   "precision_alarms": 0.9975,
+   "precision_events": 0.9975
+  },
+  "timing": {
+   "alarms": 24,
+   "events": 24,
+   "false_alarms_per_track_hour": 0.0,
+   "precision_alarms": 1.0,
+   "precision_events": 1.0
+  }
+ },
+ "per_fault": [
+  {
+   "detected": 80,
+   "fault_type": "position_jump",
+   "faults": 80,
+   "latency_p50_s": 0.0,
+   "latency_p90_s": 0.0,
+   "recall": 1.0
+  },
+  {
+   "detected": 29,
+   "fault_type": "duplicate_id",
+   "faults": 29,
+   "latency_p50_s": 0.0,
+   "latency_p90_s": 0.0,
+   "recall": 1.0
+  },
+  {
+   "detected": 40,
+   "fault_type": "spoof_cluster",
+   "faults": 40,
+   "latency_p50_s": 4.676693,
+   "latency_p90_s": 5.248908,
+   "recall": 1.0
+  },
+  {
+   "detected": 35,
+   "fault_type": "altitude_spike",
+   "faults": 35,
+   "latency_p50_s": 0.0,
+   "latency_p90_s": 0.0,
+   "recall": 1.0
+  },
+  {
+   "detected": 69,
+   "fault_type": "kinematic",
+   "faults": 72,
+   "latency_p50_s": 0.0,
+   "latency_p90_s": 0.0,
+   "recall": 0.9583
+  },
+  {
+   "detected": 10,
+   "fault_type": "source_dropout",
+   "faults": 10,
+   "latency_p50_s": 60.726866,
+   "latency_p90_s": 61.184825,
+   "recall": 1.0
+  },
+  {
+   "detected": 35,
+   "fault_type": "gradual_drift",
+   "faults": 36,
+   "latency_p50_s": 34.0,
+   "latency_p90_s": 67.17,
+   "recall": 0.9722
+  },
+  {
+   "detected": 18,
+   "fault_type": "replay_ghost",
+   "faults": 18,
+   "latency_p50_s": 10.0,
+   "latency_p90_s": 16.321,
+   "recall": 1.0
+  },
+  {
+   "detected": 18,
+   "fault_type": "timestamp_skew",
+   "faults": 18,
+   "latency_p50_s": 10.0,
+   "latency_p90_s": 47.411,
+   "recall": 1.0
+  },
+  {
+   "detected": 12,
+   "fault_type": "identity_swap",
+   "faults": 12,
+   "latency_p50_s": 0.0,
+   "latency_p90_s": 0.0,
+   "recall": 1.0
+  }
+ ],
+ "seeds": [
+  1,
+  2,
+  3,
+  4,
+  5,
+  6,
+  7,
+  8,
+  9,
+  10
+ ],
+ "summary": {
+  "false_alarms_per_track_hour": [
+   0.0099,
+   0.0,
+   0.0248
+  ],
+  "precision_alarms": [
+   0.996,
+   0.9906,
+   1.0
+  ],
+  "precision_events": [
+   0.9961,
+   0.9906,
+   1.0
+  ],
+  "recall": [
+   0.9886,
+   0.9758,
+   1.0
+  ]
+ },
+ "summary_with_ml": {
+  "false_alarms_per_track_hour": [
+   0.4324,
+   0.3681,
+   0.497
+  ],
+  "precision_alarms": [
+   0.8976,
+   0.8821,
+   0.9135
+  ],
+  "precision_events": [
+   0.9698,
+   0.9574,
+   0.978
+  ],
+  "recall": [
+   0.9971,
+   0.9911,
+   1.0
+  ]
+ },
+ "throughput": {
+  "all": {
+   "obs_per_s": 28362.8
+  },
+  "drift": {
+   "obs_per_s": 186173.4,
+   "observations": 123159,
+   "p50_us": 5.3,
+   "p99_us": 10.6
+  },
+  "identity": {
+   "obs_per_s": 1723830.1,
+   "observations": 123159,
+   "p50_us": 0.5,
+   "p99_us": 1.1
+  },
+  "ml": {
+   "obs_per_s": 82459.1,
+   "observations": 123159,
+   "p50_us": 11.6,
+   "p99_us": 17.8
+  },
+  "replay": {
+   "obs_per_s": 191754.4,
+   "observations": 123159,
+   "p50_us": 3.7,
+   "p99_us": 28.9
+  },
+  "rules": {
+   "obs_per_s": 113162.1,
+   "observations": 123159,
+   "p50_us": 8.7,
+   "p99_us": 25.8
+  },
+  "timing": {
+   "obs_per_s": 319805.6,
+   "observations": 123159,
+   "p50_us": 1.2,
+   "p99_us": 86.6
+  }
+ }
+}
