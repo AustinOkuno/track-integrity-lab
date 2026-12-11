@@ -37,8 +37,8 @@ def test_injection_covers_every_fault_type(clean: list[Observation]) -> None:
         altitude_spike_rate=0.5,
         kinematic_rate=0.5,
         duplicate_id_rate=0.3,
-        gradual_drift_rate=0.5,
-        timestamp_skew_rate=0.5,
+        gradual_drift_rate=0.3,
+        timestamp_skew_rate=1.0,
         identity_swap_rate=0.5,
     )
     data = inject_faults(clean, cfg, seed=3)

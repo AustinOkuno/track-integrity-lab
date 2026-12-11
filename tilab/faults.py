@@ -202,6 +202,7 @@ def _round2(
                 for k in keys
                 if (original[k][0].speed_mps or 0.0) > 2.0
                 and original[k][0].observed_at + delay + span <= t_end
+                and untouched(k)
             ]
             if not movers:
                 break
@@ -224,6 +225,9 @@ def _round2(
                     break
             else:
                 continue
+            # The source must stay as recorded: a later skew or drift on it would
+            # make the ghost a copy of something the receiver never heard.
+            touched.add(src[0].track_key)
             aircraft = src[0].kind is EntityKind.AIRCRAFT
             eid = f"{0xE00000 + g:06x}" if aircraft else str(367_900_000 + g)
             ghost = [
