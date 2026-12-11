@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Least privilege: CI only reads the repository.
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.13"]
+    env:
+      HYPOTHESIS_PROFILE: ci
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - run: pip install -e ".[dev,ml]"
+      - name: Lint
+        run: |
+          ruff check .
+          ruff format --check .
+      - name: Type check (package and tests)
+        run: mypy tilab tests
+      - name: Test
+        # Gate: [tool.coverage.report] fail_under in pyproject.toml.
+        run: pytest --cov=tilab --cov-report=term-missing
+      - name: Coverage summary
+        if: always()
+        run: |
+          if [ -f .coverage ]; then
+            echo "### Coverage (py${{ matrix.python-version }}): $(coverage report --format=total)%" >> "$GITHUB_STEP_SUMMARY"
+          fi
