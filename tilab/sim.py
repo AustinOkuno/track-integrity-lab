@@ -72,6 +72,11 @@ def _turn_toward(current: float, target: float, max_step: float) -> float:
     return (current + max(-max_step, min(max_step, diff))) % 360.0
 
 
+def _heading_diff(a: float, b: float) -> float:
+    """Signed smallest difference ``b - a`` in degrees, in [-180, 180)."""
+    return (b - a + 540.0) % 360.0 - 180.0
+
+
 def _approach(value: float, target: float, max_step: float) -> float:
     return value + max(-max_step, min(max_step, target - value))
 
@@ -526,12 +531,15 @@ def _interp_vessel(history: list[_VesselState], t: float) -> _VesselState:
         return a
     b = history[i + 1]
     f = t - i
+    # Between samples the vessel moves along the course/speed recorded at i + 1
+    # (the loop records a state, then turns, then moves): report that motion,
+    # so position and velocity in one report agree (see docs/LESSONS.md).
     return _VesselState(
         a.lat + (b.lat - a.lat) * f,
         a.lon + (b.lon - a.lon) * f,
-        a.sog_mps,
-        a.cog_deg,
-        a.heading_deg,
+        b.sog_mps,
+        b.cog_deg,
+        b.heading_deg,
         a.nav_status,
     )
 
@@ -630,9 +638,16 @@ def simulate(config: SimConfig | None = None) -> SimResult:
         t = adsb_rng.uniform(0.0, cfg.adsb_interval_s[1])
         while t < cfg.duration_s:
             s = ac.history[int(t)]
+            nxt = ac.history[min(int(t) + 1, len(ac.history) - 1)]
+            # Instantaneous velocity at a sample: the mean of the incoming move
+            # (recorded at t) and the outgoing move (recorded at t + 1). Reporting
+            # the incoming move alone lags a 3 deg/s turn by half a step, a 5 m/s
+            # cross-track bias that looks exactly like GNSS drift.
+            track = (s.track_deg + _heading_diff(s.track_deg, nxt.track_deg) / 2.0) % 360.0
+            mean_speed = (s.speed_mps + nxt.speed_mps) / 2.0
             ts = start + timedelta(seconds=int(t))
             lat, lon = _jitter(adsb_rng, s.lat, s.lon, cfg.aircraft_pos_sigma_m)
-            speed = max(0.0, s.speed_mps + adsb_rng.gauss(0.0, AIRCRAFT_SPEED_SIGMA_MPS))
+            speed = max(0.0, mean_speed + adsb_rng.gauss(0.0, AIRCRAFT_SPEED_SIGMA_MPS))
             truth.append(
                 Observation(
                     source="adsb",
@@ -643,8 +658,8 @@ def simulate(config: SimConfig | None = None) -> SimResult:
                     lat=lat,
                     lon=lon,
                     altitude_m=None if s.on_ground else _round_alt(s.alt_m),
-                    speed_mps=0.0 if s.speed_mps == 0.0 else round(speed, 2),
-                    heading_deg=s.track_deg,
+                    speed_mps=0.0 if mean_speed == 0.0 else round(speed, 2),
+                    heading_deg=track,
                     vertical_rate_mps=None if s.on_ground else s.vrate_mps,
                     callsign=ac.callsign,
                     on_ground=s.on_ground,
