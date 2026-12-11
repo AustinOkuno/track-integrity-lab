@@ -13,11 +13,12 @@ SkyWatch rule, and detectors built to catch them, and measures the gap honestly.
 | `gradual_drift` | From a random point, the reported position walks away from the true one at a constant rate (aircraft 3-15 m/s, vessels 0.3-1.5 m/s) along a fixed bearing for 300 s. Reported speed and heading are untouched (GNSS spoofing / meaconing pull-off). | first to last drifted point of the track | every step stays well inside the speed and noise tolerances |
 | `replay_ghost` | A *new* entity ID re-broadcasts another real track's recorded path from 10-20 min earlier, re-timestamped to now (positions, speed, heading copied; noise identical to the original). | the ghost track's first to last point (`track_key` = the ghost) | the ghost is kinematically perfect |
 | `timestamp_skew` | For 120-300 s one track's `observed_at` is shifted by 20-120 s (either sign) while `received_at` stays true: a bad clock or a delayed rebroadcast. Positions are not changed. | first to last skewed point | each step is consistent with its own timestamps |
-| `identity_swap` | Mid-track the `callsign` / ship name switches to another entity's value for the rest of the track (AIS identity spoofing, ICAO/callsign mismatch), or one entity reports an invalid ID format. | first swapped point to end of track | rules never look at identity fields |
+| `identity_swap` | Mid-track the `callsign` / ship name switches to another entity's value for the rest of the track (AIS identity spoofing, ICAO/callsign mismatch). | first swapped point to end of track | rules never look at identity fields |
 
 Each fault must change the data *observably* (LESSONS): drift must reach at
 least 3x the position noise before the label starts counting it as missed, etc.
-Default rates are chosen so a 30-minute run yields several of each.
+Default rates are chosen so a 30-minute run yields several of each. Each
+round-2 fault goes on a track no other fault touched (see LESSONS).
 
 ## Round 2 detectors (`tilab.detectors`, each a `Detector`)
 
