@@ -43,8 +43,10 @@ module in [SkyWatch](https://github.com/AustinOkuno/skywatch).
   and must change the data *observably* (see LESSONS).
 - A new detector must report 0 false alarms on clean simulated traffic
   (`tests/test_sim.py`) unless the README says otherwise with a number.
-- Headline numbers in README/RESUME come from a command in `docs/RESULTS.md`,
+- Headline numbers in the README come from a command in `docs/RESULTS.md`,
   never typed by hand. Say "simulated data" wherever they appear.
+- No resume or job-search material in the repo (it is public); keep it in the
+  project's private files.
 - mypy is strict for package and tests; keep it green.
 
 ## PR workflow

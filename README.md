@@ -109,7 +109,6 @@ Checks: `ruff check . && ruff format --check . && mypy tilab tests && pytest`
   course over ground.
 
 Docs: [ROADMAP / threat model](docs/ROADMAP.md) ·
-[RESULTS](docs/RESULTS.md) · [LESSONS](docs/LESSONS.md) ·
-[resume notes](docs/RESUME.md)
+[RESULTS](docs/RESULTS.md) · [LESSONS](docs/LESSONS.md)
 
 MIT licensed.
