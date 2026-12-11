@@ -65,6 +65,26 @@ class FaultConfig(BaseModel):
     source_dropouts: int = Field(default=1, ge=0)
     dropout_duration_s: float = Field(default=300.0, gt=0)
 
+    # Round 2: subtle faults that stay inside physical limits (docs/ROADMAP.md).
+    # Each draws from its own RNG stream, so enabling them never changes the
+    # round-1 faults of the same seed.
+    gradual_drift_rate: float = Field(default=0.15, ge=0, le=1)
+    aircraft_drift_mps: Range = (3.0, 15.0)
+    vessel_drift_mps: Range = (0.3, 1.5)
+    drift_duration_s: float = Field(default=300.0, gt=0)
+    aircraft_noise_m: float = Field(default=10.0, ge=0)
+    vessel_noise_m: float = Field(default=4.0, ge=0)
+    drift_visible_sigmas: float = Field(default=3.0, ge=0)
+    """A drift label starts once the offset exceeds this many position-noise
+    sigmas: before that the fault is invisible by construction."""
+    replay_ghosts: int = Field(default=2, ge=0)
+    replay_delay_s: Range = (600.0, 1200.0)
+    replay_duration_s: float = Field(default=180.0, gt=0)
+    timestamp_skew_rate: float = Field(default=0.1, ge=0, le=1)
+    timestamp_skew_s: Range = (20.0, 120.0)
+    timestamp_skew_duration_s: Range = (120.0, 300.0)
+    identity_swap_rate: float = Field(default=0.08, ge=0, le=1)
+
     aircraft_jump_m: Range = (20_000.0, 80_000.0)
     vessel_jump_m: Range = (3_000.0, 15_000.0)
     altitude_spike_m: Range = (1_500.0, 5_000.0)
@@ -117,6 +137,143 @@ def _take_where(free: list[int], ok: Sequence[bool]) -> int | None:
         if ok[free[pos]]:
             return free.pop(pos)
     return None
+
+
+def _round2(
+    original: dict[str, list[Observation]],
+    out: dict[str, list[Observation]],
+    pending: list[tuple[FaultType, str, list[Observation]]],
+    injected: list[Observation],
+    cfg: FaultConfig,
+    seed: int,
+) -> None:
+    """Inject the round-2 faults in place, each on a track no other fault has
+    touched: a positive timestamp skew would otherwise hide a later round-1
+    teleport (the rules drop points older than the newest one seen), confounding
+    both measurements."""
+    touched = {key for _, key, _ in pending}
+
+    def free_mask(key: str) -> list[bool]:
+        return [a is b for a, b in zip(out[key], original[key], strict=True)]
+
+    def untouched(key: str) -> bool:
+        return key not in touched
+
+    keys = [k for k in sorted(out) if len(out[k]) >= 6]
+
+    # Gradual drift: position walks off at a constant rate; speed/heading untouched.
+    rng = random.Random(f"{seed}:gradual_drift")
+    for key in keys:
+        if rng.random() >= cfg.gradual_drift_rate or not untouched(key):
+            continue
+        pts, ok = out[key], free_mask(key)
+        aircraft = pts[0].kind is EntityKind.AIRCRAFT
+        rate = _uniform(rng, cfg.aircraft_drift_mps if aircraft else cfg.vessel_drift_mps)
+        bearing = rng.uniform(0, 360)
+        start = rng.randrange(2, max(3, len(pts) // 2))
+        t0 = pts[start].observed_at
+        visible = cfg.drift_visible_sigmas * (
+            cfg.aircraft_noise_m if aircraft else cfg.vessel_noise_m
+        )
+        shown: list[Observation] = []
+        for i in range(start, len(pts)):
+            el = (pts[i].observed_at - t0).total_seconds()
+            if el > cfg.drift_duration_s:
+                break
+            if not ok[i] or el <= 0:
+                continue
+            pts[i] = _shift(pts[i], bearing, rate * el)
+            if rate * el >= visible:
+                shown.append(pts[i])
+        if shown:
+            pending.append(("gradual_drift", key, shown))
+            touched.add(key)
+
+    # Replay ghost: a new ID re-broadcasts another track's path from minutes ago.
+    rng = random.Random(f"{seed}:replay_ghost")
+    if keys:
+        t_end = max(o.observed_at for k in keys for o in out[k])
+        for g in range(cfg.replay_ghosts):
+            delay = timedelta(seconds=_uniform(rng, cfg.replay_delay_s))
+            span = timedelta(seconds=cfg.replay_duration_s)
+            movers = [
+                k
+                for k in keys
+                if (original[k][0].speed_mps or 0.0) > 2.0
+                and original[k][0].observed_at + delay + span <= t_end
+            ]
+            if not movers:
+                break
+            src = original[rng.choice(movers)]
+            t0 = src[0].observed_at + timedelta(
+                seconds=rng.uniform(
+                    0, max(0.0, (t_end - delay - span - src[0].observed_at).total_seconds())
+                )
+            )
+            aircraft = src[0].kind is EntityKind.AIRCRAFT
+            eid = f"{0xE00000 + g:06x}" if aircraft else str(367_900_000 + g)
+            ghost = [
+                o.model_copy(
+                    update={
+                        "entity_id": eid,
+                        "observed_at": o.observed_at + delay,
+                        "received_at": o.received_at + delay,
+                    }
+                )
+                for o in src
+                if t0 <= o.observed_at <= t0 + span
+            ]
+            if len(ghost) >= 3:
+                pending.append(("replay_ghost", ghost[0].track_key, ghost))
+                injected.extend(ghost)
+
+    # Timestamp skew: observed_at shifted for a window; positions untouched.
+    rng = random.Random(f"{seed}:timestamp_skew")
+    for key in keys:
+        if rng.random() >= cfg.timestamp_skew_rate or not untouched(key):
+            continue
+        pts, ok = out[key], free_mask(key)
+        shift = timedelta(seconds=_uniform(rng, cfg.timestamp_skew_s) * rng.choice((-1.0, 1.0)))
+        start = rng.randrange(2, max(3, len(pts) // 2))
+        t0 = pts[start].observed_at
+        dur = timedelta(seconds=_uniform(rng, cfg.timestamp_skew_duration_s))
+        skewed: list[Observation] = []
+        for i in range(start, len(pts)):
+            if pts[i].observed_at - t0 > dur:
+                break
+            if ok[i]:
+                pts[i] = pts[i].model_copy(update={"observed_at": pts[i].observed_at + shift})
+                skewed.append(pts[i])
+        if skewed:
+            pending.append(("timestamp_skew", key, skewed))
+            touched.add(key)
+
+    # Identity swap: from some point on, the track reports another entity's name.
+    rng = random.Random(f"{seed}:identity_swap")
+    names = {k: original[k][0].callsign for k in keys}
+    for key in keys:
+        if rng.random() >= cfg.identity_swap_rate or not untouched(key):
+            continue
+        pts, ok = out[key], free_mask(key)
+        others = sorted(
+            {
+                n
+                for k, n in names.items()
+                if n and n != names[key] and k.split(":")[0] == key.split(":")[0]
+            }
+        )
+        if not others or names[key] is None:
+            continue
+        name = rng.choice(others)
+        start = rng.randrange(2, len(pts) - 2)
+        swapped: list[Observation] = []
+        for i in range(start, len(pts)):
+            if ok[i]:
+                pts[i] = pts[i].model_copy(update={"callsign": name})
+                swapped.append(pts[i])
+        if swapped:
+            pending.append(("identity_swap", key, swapped))
+            touched.add(key)
 
 
 def inject_faults(
@@ -210,6 +367,7 @@ def inject_faults(
             pending.append(("duplicate_id", key, clones))
             injected.extend(clones)
 
+    _round2(tracks, out, pending, injected, cfg, seed)
     all_obs: list[Observation] = [o for pts in out.values() for o in pts] + injected
 
     # Spoof clusters: K fake ids moving together.

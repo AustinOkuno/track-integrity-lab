@@ -33,12 +33,19 @@ def test_injection_is_deterministic(clean: list[Observation]) -> None:
 
 def test_injection_covers_every_fault_type(clean: list[Observation]) -> None:
     cfg = FaultConfig(
-        position_jump_rate=0.5, altitude_spike_rate=0.5, kinematic_rate=0.5, duplicate_id_rate=0.3
+        position_jump_rate=0.5,
+        altitude_spike_rate=0.5,
+        kinematic_rate=0.5,
+        duplicate_id_rate=0.3,
+        gradual_drift_rate=0.5,
+        timestamp_skew_rate=0.5,
+        identity_swap_rate=0.5,
     )
     data = inject_faults(clean, cfg, seed=3)
     kinds = Counter(lb.fault_type for lb in data.labels)
-    # Round-2 fault types (FAULT_TYPES[6:]) are declared but not injected yet.
-    assert set(kinds) == set(FAULT_TYPES[:6])
+    # clean_traffic() has no callsigns, so identity_swap has nothing to swap here
+    # (covered on simulated traffic in tests/test_faults.py).
+    assert set(kinds) == set(FAULT_TYPES) - {"identity_swap"}
     assert kinds["spoof_cluster"] == cfg.spoof_cluster_size
     assert kinds["source_dropout"] == 1
 
@@ -50,14 +57,18 @@ def test_labels_point_at_real_faulted_observations(clean: list[Observation]) -> 
     for (key, at), ftype in data.faulted_points.items():
         faulted = by_key[(key, at)]
         orig = clean_by_key.get((key, at))
-        if ftype in ("duplicate_id", "spoof_cluster"):
+        if ftype == "timestamp_skew":
+            continue  # moved in time: covered by tests/test_faults.py
+        if ftype in ("duplicate_id", "spoof_cluster", "replay_ghost"):
             assert orig is None  # injected extra messages
         else:
             assert orig is not None and orig != faulted
             if ftype == "altitude_spike":
                 assert abs((faulted.altitude_m or 0) - (orig.altitude_m or 0)) >= 1500
     n_modified = sum(
-        1 for v in data.faulted_points.values() if v not in ("duplicate_id", "spoof_cluster")
+        1
+        for v in data.faulted_points.values()
+        if v not in ("duplicate_id", "spoof_cluster", "replay_ghost")
     )
     added = len(data.observations) - len(clean)
     assert added == len(data.faulted_points) - n_modified
@@ -71,6 +82,10 @@ def test_zero_rates_leave_data_clean(clean: list[Observation]) -> None:
         duplicate_id_rate=0,
         spoof_clusters=0,
         source_dropouts=0,
+        gradual_drift_rate=0,
+        replay_ghosts=0,
+        timestamp_skew_rate=0,
+        identity_swap_rate=0,
     )
     data = inject_faults(clean, cfg, seed=1)
     assert data.labels == []
