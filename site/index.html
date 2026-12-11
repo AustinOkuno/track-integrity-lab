@@ -65,8 +65,11 @@
           <output id="clock" class="clock" for="scrubber">00:00</output>
           <span class="hint">Drag the timeline, scroll the map to zoom, drag to pan, click a track.</span>
         </div>
-        <canvas id="scrubber" class="scrubber" tabindex="0" role="slider"
-          aria-label="Simulation time" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0"></canvas>
+        <div class="scrub-row">
+          <div class="lanes" aria-hidden="true"><span>Faults</span><span>Alarms</span></div>
+          <canvas id="scrubber" class="scrubber" tabindex="0" role="slider"
+            aria-label="Simulation time" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0"></canvas>
+        </div>
       </div>
     </section>
 
@@ -90,10 +93,10 @@
 
       <section aria-labelledby="h-faults">
         <h2 id="h-faults">Recall by fault type</h2>
-        <table class="grid" id="fault-table">
-          <thead><tr><th scope="col">Fault</th><th scope="col" class="num">Injected</th><th scope="col" class="num">Caught</th><th scope="col" class="num">Recall</th><th scope="col" class="num">Latency</th></tr></thead>
+        <div class="table-scroll"><table class="grid" id="fault-table">
+          <thead><tr><th scope="col">Fault</th><th scope="col" class="num">Faults</th><th scope="col" class="num">Caught</th><th scope="col" class="num">Recall</th><th scope="col" class="num" title="Mean time from fault start to first detection">Delay</th></tr></thead>
           <tbody></tbody>
-        </table>
+        </table></div>
       </section>
 
       <section aria-labelledby="h-rules">
