@@ -77,6 +77,18 @@ def _cmd_report(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_export_demo(args: argparse.Namespace) -> int:
+    """Write the static demo's data file (``site/data/demo.json``)."""
+    from tilab.export import export_demo, to_json
+
+    out = Path(args.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    text = to_json(export_demo(seed=args.seed, duration_s=args.duration))
+    out.write_text(text, encoding="utf-8")
+    sys.stdout.write(f"wrote {out} ({len(text.encode()) / 1024:.0f} KiB)\n")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="tilab", description=__doc__)
     sub = p.add_subparsers(dest="command", required=True)
@@ -99,6 +111,11 @@ def build_parser() -> argparse.ArgumentParser:
         else:
             bp.add_argument("--out", default="docs/RESULTS.md")
             bp.add_argument("--json", default="site/data/results.json")
+    dm = sub.add_parser("export-demo", help="write the static demo page's JSON")
+    dm.add_argument("--seed", type=int, default=7)
+    dm.add_argument("--duration", type=float, default=1200.0, help="simulated seconds")
+    dm.add_argument("--out", default="site/data/demo.json")
+    dm.set_defaults(func=_cmd_export_demo)
     return p
 
 

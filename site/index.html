@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Track Integrity Lab: fault injection demo</title>
+  <meta name="description" content="Simulated ADS-B and AIS tracks over Texas with injected faults and the detections that caught (or missed) them.">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <h1>Track Integrity Lab</h1>
+      <p class="tagline">Spoofed and corrupted ADS-B / AIS tracks: injected faults vs detections. <strong>All data simulated.</strong></p>
+    </div>
+    <a class="repo" href="https://github.com/AustinOkuno/track-integrity-lab" rel="noopener">Source on GitHub</a>
+  </header>
+
+  <main class="layout">
+    <section class="stage" aria-label="Map and timeline">
+      <div class="map-wrap">
+        <canvas id="map" role="img" aria-label="Map of simulated aircraft and vessel tracks over Texas and the Gulf coast"></canvas>
+        <div class="map-tools" role="group" aria-label="Map view">
+          <button type="button" id="zoom-in" aria-label="Zoom in" title="Zoom in">+</button>
+          <button type="button" id="zoom-out" aria-label="Zoom out" title="Zoom out">&minus;</button>
+          <button type="button" id="zoom-reset" aria-label="Reset view" title="Reset view">&#8634;</button>
+        </div>
+        <div id="status-chips" class="status-chips" aria-live="polite"></div>
+        <div id="track-card" class="track-card" hidden></div>
+        <div class="legend" id="legend" aria-label="Legend"></div>
+        <p id="loading" class="loading">Loading simulated run&hellip;</p>
+      </div>
+
+      <div class="timeline" role="group" aria-label="Timeline">
+        <div class="controls">
+          <button type="button" id="play" class="play" aria-label="Play">
+            <span aria-hidden="true" id="play-icon">&#9654;</span>
+          </button>
+          <label class="speed">Speed
+            <select id="speed">
+              <option value="10">10&times;</option>
+              <option value="30" selected>30&times;</option>
+              <option value="60">60&times;</option>
+              <option value="120">120&times;</option>
+            </select>
+          </label>
+          <output id="clock" class="clock" for="scrubber">00:00</output>
+          <span class="hint">Drag the timeline, scroll the map to zoom, drag to pan, click a track.</span>
+        </div>
+        <canvas id="scrubber" class="scrubber" tabindex="0" role="slider"
+          aria-label="Simulation time" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0"></canvas>
+      </div>
+    </section>
+
+    <aside class="panel" aria-label="Results">
+      <details class="about" open>
+        <summary>What you are looking at</summary>
+        <p>One simulated 20-minute run of air (ADS-B) and sea (AIS) traffic over Texas and the Gulf coast,
+          delivered the way a real receiver gets it: dropped, duplicated and late messages, plus a receiver outage.</p>
+        <p>Faults were injected with known ground truth (teleports, cloned transponders, spoofed formations,
+          altitude spikes, impossible speeds, silent receivers, &hellip;). Every detector ran on the stream,
+          and each detection was scored against the ground truth.</p>
+        <p class="note">All data is simulated. Numbers describe this one run; the benchmark below (when present)
+          averages many seeds.</p>
+      </details>
+
+      <section aria-labelledby="h-metrics">
+        <h2 id="h-metrics">This run</h2>
+        <div class="tiles" id="tiles"></div>
+        <p class="counts" id="counts"></p>
+      </section>
+
+      <section aria-labelledby="h-faults">
+        <h2 id="h-faults">Recall by fault type</h2>
+        <table class="grid" id="fault-table">
+          <thead><tr><th scope="col">Fault</th><th scope="col" class="num">Injected</th><th scope="col" class="num">Caught</th><th scope="col" class="num">Recall</th><th scope="col" class="num">Latency</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </section>
+
+      <section aria-labelledby="h-rules">
+        <h2 id="h-rules">Detections by rule</h2>
+        <table class="grid" id="rule-table">
+          <thead><tr><th scope="col">Rule</th><th scope="col" class="num">Events</th><th scope="col" class="num">True</th><th scope="col" class="num">Precision</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </section>
+
+      <section aria-labelledby="h-bench" id="bench" hidden>
+        <h2 id="h-bench">Benchmark (many seeds)</h2>
+        <p class="note" id="bench-note"></p>
+        <div class="table-scroll"><table class="grid" id="bench-table"><thead></thead><tbody></tbody></table></div>
+      </section>
+
+      <section aria-labelledby="h-events" class="events">
+        <h2 id="h-events">Detections and missed faults</h2>
+        <div class="filters">
+          <label>Show
+            <select id="f-status">
+              <option value="all">All</option>
+              <option value="tp">True positives</option>
+              <option value="fp">False positives</option>
+              <option value="missed">Missed faults</option>
+            </select>
+          </label>
+          <label>Type
+            <select id="f-type"><option value="">Any rule / fault</option></select>
+          </label>
+          <label class="grow">Search
+            <input id="f-text" type="search" placeholder="callsign, id, message" autocomplete="off">
+          </label>
+        </div>
+        <p class="counts" id="list-count" aria-live="polite"></p>
+        <ul id="event-list" class="event-list"></ul>
+      </section>
+    </aside>
+  </main>
+</body>
+</html>

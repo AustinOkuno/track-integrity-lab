@@ -15,7 +15,8 @@ module in [SkyWatch](https://github.com/AustinOkuno/skywatch).
 - `tilab/faults.py` — seeded fault injection with ground-truth labels
 - `tilab/detectors/` — streaming detectors (`base.py` = the `Detector` contract)
 - `tilab/eval/` — scoring (event and alarm level), benchmarks, reports
-- `tilab/cli.py` — `tilab evaluate ...`
+- `tilab/cli.py` — `tilab evaluate | benchmark | report | export-demo`
+- `tilab/export.py` — demo payload for `site/`
 - `site/` — static demo page (GitHub Pages)
 - `docs/` — lessons, threat model / roadmap, results
 
@@ -25,6 +26,11 @@ module in [SkyWatch](https://github.com/AustinOkuno/skywatch).
 - Coverage gate: `[tool.coverage.report] fail_under` in `pyproject.toml`
   (measured total minus ~2 points; re-measure before moving it).
 - `tilab evaluate --seeds 1-5 --messy` prints the scoring table.
+- `tilab report` regenerates docs/RESULTS.md + site/data/results.json (~25 s);
+  `tilab export-demo` regenerates site/data/demo.json (a test fails if it is
+  stale; RESULTS.md is not checked, so regenerate it yourself). Re-run both after changing sim, faults or detectors.
+- Demo check: `python -m http.server -d site`, screenshot with Playwright, no
+  console errors, no overflow.
 
 ## Conventions
 - Everything is a pure function of its inputs: no I/O in detectors, no wall clock
