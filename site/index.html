@@ -14,8 +14,22 @@
       <h1>Track Integrity Lab</h1>
       <p class="tagline">Spoofed and corrupted ADS-B / AIS tracks: injected faults vs detections. <strong>All data simulated.</strong></p>
     </div>
-    <a class="repo" href="https://github.com/AustinOkuno/track-integrity-lab" rel="noopener">Source on GitHub</a>
+    <nav class="links" aria-label="Project links">
+      <a href="https://github.com/AustinOkuno/track-integrity-lab/blob/main/docs/RESULTS.md" rel="noopener">Results</a>
+      <a href="https://github.com/AustinOkuno/skywatch" rel="noopener">SkyWatch</a>
+      <a class="repo" href="https://github.com/AustinOkuno/track-integrity-lab" rel="noopener"><svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>Source</a>
+    </nav>
   </header>
+
+  <section class="hero" id="hero" aria-label="Headline results" hidden>
+    <ol class="steps" aria-label="How it works">
+      <li><b>Simulate</b> Texas air + sea traffic, messy delivery</li>
+      <li><b>Inject</b> 10 fault types with ground truth</li>
+      <li><b>Detect</b> with 5 streaming detectors</li>
+      <li><b>Score</b> every alarm against the truth</li>
+    </ol>
+    <div class="kpis" id="kpis"></div>
+  </section>
 
   <main class="layout">
     <section class="stage" aria-label="Map and timeline">
@@ -28,7 +42,10 @@
         </div>
         <div id="status-chips" class="status-chips" aria-live="polite"></div>
         <div id="track-card" class="track-card" hidden></div>
-        <div class="legend" id="legend" aria-label="Legend"></div>
+        <div class="legend-wrap">
+          <button type="button" id="legend-toggle" class="legend-toggle" aria-expanded="true" aria-controls="legend">Legend</button>
+          <div class="legend" id="legend" aria-label="Legend"></div>
+        </div>
         <p id="loading" class="loading">Loading simulated run&hellip;</p>
       </div>
 
@@ -54,19 +71,19 @@
     </section>
 
     <aside class="panel" aria-label="Results">
-      <details class="about" open>
-        <summary>What you are looking at</summary>
+      <details class="about">
+        <summary>About this run</summary>
         <p>One simulated 20-minute run of air (ADS-B) and sea (AIS) traffic over Texas and the Gulf coast,
           delivered the way a real receiver gets it: dropped, duplicated and late messages, plus a receiver outage.</p>
         <p>Faults were injected with known ground truth (teleports, cloned transponders, spoofed formations,
           altitude spikes, impossible speeds, silent receivers, &hellip;). Every detector ran on the stream,
           and each detection was scored against the ground truth.</p>
-        <p class="note">All data is simulated. Numbers describe this one run; the benchmark below (when present)
-          averages many seeds.</p>
+        <p class="note">All data is simulated. Numbers here describe this one run; the headline above and the
+          benchmark below average many simulated days.</p>
       </details>
 
       <section aria-labelledby="h-metrics">
-        <h2 id="h-metrics">This run</h2>
+        <h2 id="h-metrics">This run <span class="h-sub">one simulated 20-minute replay</span></h2>
         <div class="tiles" id="tiles"></div>
         <p class="counts" id="counts"></p>
       </section>
@@ -88,7 +105,7 @@
       </section>
 
       <section aria-labelledby="h-bench" id="bench" hidden>
-        <h2 id="h-bench">Benchmark (many seeds)</h2>
+        <h2 id="h-bench">Benchmark <span class="h-sub">many simulated days</span></h2>
         <p class="note" id="bench-note"></p>
         <div class="table-scroll"><table class="grid" id="bench-table"><thead></thead><tbody></tbody></table></div>
       </section>
@@ -113,6 +130,7 @@
         </div>
         <p class="counts" id="list-count" aria-live="polite"></p>
         <ul id="event-list" class="event-list"></ul>
+        <button type="button" id="more" class="more" hidden>Show more</button>
       </section>
     </aside>
   </main>
